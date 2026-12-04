@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the original paper."
+title: "Defense against Adversarial Patch Attacks for Aerial Image Semantic Segmentation by Robust Feature Extraction"
+authors:
+  - family-names: Wang
+    given-names: Zhen
+  - family-names: Wang
+    given-names: Buhong
+  - family-names: Zhang
+    given-names: Chuanlei
+  - family-names: Liu
+    given-names: Yaohui
+journal: Remote Sensing
+volume: 15
+issue: 6
+pages: 1690
+year: 2023
+doi: 10.3390/rs15061690

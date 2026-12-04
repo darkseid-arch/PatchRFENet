@@ -1,0 +1,36 @@
+# UAVid: 8 classes, images 3840x2160 in the original dataset.
+data:
+  name: uavid
+  root: /path/to/UAVid          # <root>/images/{train,val,test} and <root>/masks/{train,val,test}
+  num_classes: 8
+  ignore_index: 255
+  crop_size: 512
+  eval_size: [512, 512]         # resize before evaluation for reproducibility
+  brightness: 0.2
+  normalize: true
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+  # palette omitted -> use UAVID_PALETTE from rfenet/data/datasets_info.py
+
+model:
+  num_classes: 8
+  backbone: resnet50
+  pretrained: false
+  output_stride: 8
+  decoder_channels: 256
+  ssem_max_side: 128
+  gcem_size: [32, 32]
+
+loss:                            # Eq. (20); ce_weight=0 gives the exact paper loss
+  alpha: 1.0
+  beta: 1.0
+  ce_weight: 1.0
+  ignore_index: 255
+
+train:
+  epochs: 2000
+  batch_size: 16
+  lr: 0.001
+  momentum: 0.9
+  weight_decay: 0.0005
+  power: 0.9

@@ -1,0 +1,36 @@
+# Semantic Drone: 18 classes, images 6000x4000 in the original dataset.
+data:
+  name: semantic_drone
+  root: /path/to/SemanticDrone
+  num_classes: 18
+  ignore_index: 255
+  crop_size: 512
+  eval_size: [512, 512]
+  brightness: 0.2
+  normalize: true
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+  # masks are expected to contain class indices; override with `palette:` if needed
+
+model:
+  num_classes: 18
+  backbone: resnet50
+  pretrained: false
+  output_stride: 8
+  decoder_channels: 256
+  ssem_max_side: 128
+  gcem_size: [32, 32]
+
+loss:
+  alpha: 1.0
+  beta: 1.0
+  ce_weight: 1.0
+  ignore_index: 255
+
+train:
+  epochs: 2000
+  batch_size: 16
+  lr: 0.001
+  momentum: 0.9
+  weight_decay: 0.0005
+  power: 0.9
