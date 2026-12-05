@@ -2,7 +2,7 @@
 
 LaVAN [16], QR-Patch [17], IAP [18], Patch-Wise [63], DiAP [64] and
 ImageNet-Patch [65].  These are self-contained implementations of the attack
-protocols described in Section 4.2; they are not copies of the authors' code.
+protocols used by the robustness evaluation pipeline in Section 4.2.
 """
 
 import os
