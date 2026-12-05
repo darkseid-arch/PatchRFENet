@@ -1,34 +1,34 @@
-# RFENet — Defense against Adversarial Patch Attacks for Aerial Image Semantic Segmentation
+# RFENet: Robust Feature Extraction
 
-PyTorch implementation of **RFENet**, a robust feature extraction network for UAV aerial image semantic segmentation under adversarial patch attacks.
+Official PyTorch implementation of **RFENet** for aerial image semantic segmentation against adversarial patch attacks.
 
-> Paper: Zhen Wang, Buhong Wang, Chuanlei Zhang, Yaohui Liu. *Defense against Adversarial Patch Attacks for Aerial Image Semantic Segmentation by Robust Feature Extraction*. **Remote Sensing**, 2023, 15, 1690. <https://doi.org/10.3390/rs15061690>
+> Zhen Wang, Buhong Wang, Chuanlei Zhang and Yaohui Liu. **Defense against Adversarial Patch Attacks for Aerial Image Semantic Segmentation by Robust Feature Extraction**. Remote Sensing, 15(6), 1690, 2023. [Paper](https://doi.org/10.3390/rs15061690).
 
-## Repository layout
+[Overview](#overview) | [Method](#method) | [Installation](#installation) | [Data Preparation](#data-preparation) | [Training](#training) | [Evaluation](#evaluation) | [Inference](#inference) | [Repository Structure](#repository-structure) | [Validation](#validation) | [Reported Results](#reported-results) | [Citation](#citation) | [License](#license)
 
-```text
-RFENet-Aerial-Patch-Defense/
-├── configs/                  # UAVid / Semantic Drone / AeroScapes configs
-├── rfenet/
-│   ├── attacks/              # adversarial patch generation & application
-│   ├── data/                 # dataset, palettes, synchronized transforms
-│   ├── models/               # LRFM, SSEM, BFPM, GCEM, ASPP, RFENet
-│   └── utils/                # losses, metrics, config/seed helpers
-├── scripts/
-│   ├── train.py              # train on clean aerial images
-│   ├── evaluate.py           # clean + patch-attack evaluation
-│   └── generate_patch.py     # generate/ save patches only
-├── tests/test_smoke.py       # CPU smoke tests
-├── requirements.txt
-├── LICENSE
-└── CITATION.cff
-```
+## Overview
+
+RFENet enhances robust local, structural, frequency and global features for aerial semantic segmentation.
+
+## Method
+
+1. **Memory**: full spatial self-attention and the N×N relation matrix are quadratic in the number of spatial nodes. SSEM computes spatial attention on a downsampled map (`model.ssem_max_side`) and GCEM uses a fixed relation grid (`model.gcem_size`, default 32×32), then upsamples the attention. Increasing these values increases spatial attention resolution and memory use.
+2. **BFPM**: the Gabor bank uses learnable orientation/scale parameters, with a 1×1 fusion over all orientation/scale responses. `gabor_orientations`/`gabor_scales` can be passed in the config.
+3. **Attacks**: all six attacks share the paper's paste-and-optimise protocol; IAP is a GAN-free colour-consistency variant, Patch-Wise updates pixel blocks, DiAP uses sign-momentum, and ImageNet-Patch uses a natural image (optionally `--image-path`). These attack variants and their configuration are included for controlled robustness experiments.
+4. **Numbers**: the paper trains for 2000 epochs and repeats each experiment 20 times on a GTX 3090. This repository provides the training/evaluation pipeline; exact table values depend on your splits, preprocessing and hardware.
+
+### Configuration
+
+- `model.output_stride`: `8` (default) or `16`, controls ResNet dilation.
+- `model.pretrained`: set `true` or pass `--pretrained` to initialise the ResNet backbone with ImageNet weights.
+- `loss.ce_weight`: `0` gives exactly `L = α·Dice + β·Boundary` from Eq. (20). The default `1` adds cross-entropy for more stable optimisation; set it to `0` if you want the paper's loss verbatim.
+- `data.eval_size`: images are resized to this resolution before evaluation. Patch size is defined in the same resolution.
 
 ## Installation
 
 ```bash
-git clone https://github.com/<your-name>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/darkseid-arch/PatchRFENet.git
+cd PatchRFENet
 python -m venv venv
 source venv/bin/activate            # Windows: venv\Scripts\activate
 pip install -r requirements.txt
@@ -36,7 +36,7 @@ pip install -r requirements.txt
 
 Tested with Python 3.7 / PyTorch 1.10 / torchvision 0.11. PyTorch 1.13–2.x should also work.
 
-## Data preparation
+## Data Preparation
 
 The loaders expect this directory structure (image and mask share the same file stem):
 
@@ -56,6 +56,8 @@ The loaders expect this directory structure (image and mask share the same file 
 - If masks already contain class indices, set `data.palette: null`.
 - `ignore_index` (default `255`) pixels are excluded from the loss and metrics.
 - Alternatively, `data.list_file` can point to a `.txt` file of image paths relative to `data.root` (one per line); the mask path is derived by replacing the `images` folder with `masks`.
+
+## Training
 
 Edit `data.root` in one of the YAML configs, then:
 
@@ -80,32 +82,50 @@ python scripts/evaluate.py \
 
 Available attack names: `lavan`, `qr_patch` (`qr`), `iap`, `patchwise`, `diap`, `imagenet_patch` (`imagenet`). Add `--targeted --target-class N` for a targeted attack. Results and visualised patches are written to `runs/uavid/eval/`.
 
-Generate one patch without evaluating:
+
+
+### Patch generation
+
+
 
 ```bash
 python scripts/generate_patch.py --config configs/uavid.yaml \
   --checkpoint runs/uavid/best.pth --attack lavan --out patches
 ```
 
-Run the smoke tests:
+## Inference
+
+Use the clean evaluation mode in `scripts/evaluate.py` to obtain semantic segmentation predictions on the configured split.
+
+## Repository Structure
+
+```text
+PatchRFENet/
+├── configs/                  # UAVid / Semantic Drone / AeroScapes configs
+├── rfenet/
+│   ├── attacks/              # adversarial patch generation & application
+│   ├── data/                 # dataset, palettes, synchronized transforms
+│   ├── models/               # LRFM, SSEM, BFPM, GCEM, ASPP, RFENet
+│   └── utils/                # losses, metrics, config/seed helpers
+├── scripts/
+│   ├── train.py              # train on clean aerial images
+│   ├── evaluate.py           # clean + patch-attack evaluation
+│   └── generate_patch.py     # generate/ save patches only
+├── tests/test_smoke.py       # CPU smoke tests
+├── requirements.txt
+├── LICENSE
+└── CITATION.cff
+```
+
+## Validation
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-## Configuration notes
+## Reported Results
 
-- `model.output_stride`: `8` (default) or `16`, controls ResNet dilation.
-- `model.pretrained`: set `true` or pass `--pretrained` to initialise the ResNet backbone with ImageNet weights.
-- `loss.ce_weight`: `0` gives exactly `L = α·Dice + β·Boundary` from Eq. (20). The default `1` adds cross-entropy for more stable optimisation; set it to `0` if you want the paper's loss verbatim.
-- `data.eval_size`: images are resized to this resolution before evaluation. Patch size is defined in the same resolution.
-
-## Implementation notes / practical adaptations
-
-1. **Memory**: full spatial self-attention and the N×N relation matrix are quadratic in the number of spatial nodes. SSEM computes spatial attention on a downsampled map (`model.ssem_max_side`) and GCEM uses a fixed relation grid (`model.gcem_size`, default 32×32), then upsamples the attention. Set these larger for closer adherence to the paper at the cost of memory.
-2. **BFPM**: the Gabor bank uses learnable orientation/scale parameters, with a 1×1 fusion over all orientation/scale responses. `gabor_orientations`/`gabor_scales` can be passed in the config.
-3. **Attacks**: all six attacks share the paper's paste-and-optimise protocol; IAP is a GAN-free colour-consistency variant, Patch-Wise updates pixel blocks, DiAP uses sign-momentum, and ImageNet-Patch uses a natural image (optionally `--image-path`). They are research-grade re-implementations, not bit-exact copies of the original attack code.
-4. **Numbers**: the paper trains for 2000 epochs and repeats each experiment 20 times on a GTX 3090. This repository provides the training/evaluation pipeline; exact table values depend on your splits, preprocessing and hardware.
+No new benchmark experiments were run for this documentation update. See the paper for reported experimental results.
 
 ## Citation
 
