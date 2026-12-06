@@ -2,7 +2,7 @@
 
 Official PyTorch implementation of **RFENet** for aerial image semantic segmentation against adversarial patch attacks.
 
-> Zhen Wang, Buhong Wang, Chuanlei Zhang and Yaohui Liu. **Defense against Adversarial Patch Attacks for Aerial Image Semantic Segmentation by Robust Feature Extraction**. Remote Sensing, 15(6), 1690, 2023. [Paper](https://doi.org/10.3390/rs15061690).
+> Zhen Wang, Buhong Wang, Chuanlei Zhang and Yaohui Liu. **Defense against Adversarial Patch Attacks for Aerial Image Semantic Segmentation by Robust Feature Extraction**. Remote Sensing, 15(6), 1690, 2023.
 
 [Overview](#overview) | [Method](#method) | [Installation](#installation) | [Data Preparation](#data-preparation) | [Training](#training) | [Evaluation](#evaluation) | [Inference](#inference) | [Repository Structure](#repository-structure) | [Validation](#validation) | [Reported Results](#reported-results) | [Citation](#citation) | [License](#license)
 
