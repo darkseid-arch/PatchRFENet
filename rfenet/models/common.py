@@ -4,8 +4,18 @@ from typing import Tuple, Union
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 Kernel = Union[int, Tuple[int, int]]
+
+
+class SafeBatchNorm2d(nn.BatchNorm2d):
+    """Use stored statistics for singleton pooled features in small GPU batches."""
+    def forward(self, x):
+        if self.training and x.numel() // x.shape[1] == 1:
+            return F.batch_norm(x, self.running_mean, self.running_var, self.weight,
+                                self.bias, False, self.momentum, self.eps)
+        return super().forward(x)
 
 
 def _pair(value: Kernel) -> Tuple[int, int]:
@@ -44,7 +54,7 @@ def conv_bn_relu(
         )
     ]
     if bn:
-        layers.append(nn.BatchNorm2d(out_channels))
+        layers.append(SafeBatchNorm2d(out_channels))
     if relu:
         layers.append(nn.ReLU(inplace=True))
     return nn.Sequential(*layers)
