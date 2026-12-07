@@ -1,0 +1,31 @@
+{
+  "commands": {
+    "train": [
+      "scripts/train.py",
+      "--config",
+      "{root}/gpu_config.yaml",
+      "--batch-size",
+      "2",
+      "--num-workers",
+      "0"
+    ],
+    "validate": [
+      "scripts/evaluate.py",
+      "--config",
+      "{root}/gpu_config.yaml",
+      "--split",
+      "val",
+      "--batch-size",
+      "1",
+      "--num-workers",
+      "0"
+    ]
+  },
+  "batch": 2,
+  "size": 256,
+  "repository": "PatchRFENet",
+  "status": "Static review only; GPU/model execution was not performed for this update.",
+  "default_device": "cuda:0",
+  "precision_default": "fp32",
+  "full_model": true
+}

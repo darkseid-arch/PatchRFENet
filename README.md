@@ -38,6 +38,10 @@ This example runs the repository model with synthetic demo settings; it does not
 - `loss.ce_weight`: `0` gives exactly `L = α·Dice + β·Boundary` from Eq. (20). The default `1` adds cross-entropy for more stable optimisation; set it to `0` if you want the paper's loss verbatim.
 - `data.eval_size`: images are resized to this resolution before evaluation. Patch size is defined in the same resolution.
 
+## GPU training and validation
+
+See [GPU.md](GPU.md) for CUDA wheel installation, device diagnostics, dataset requirements, smaller-batch starting profiles, training/validation commands and memory troubleshooting. The shared entry points are `python gpu.py doctor`, `python gpu.py train ...` and `python gpu.py validate ...`. This GPU update was statically reviewed; no local model training or GPU execution was performed.
+
 ## Installation
 
 ```bash
@@ -48,7 +52,7 @@ source venv/bin/activate            # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Tested with Python 3.7 / PyTorch 1.10 / torchvision 0.11. PyTorch 1.13–2.x should also work.
+The maintained GPU entry points target Python 3.10+ and PyTorch 2.4+. See GPU.md for the explicit software profile and validation status.
 
 ## Data Preparation
 
@@ -66,7 +70,7 @@ The loaders expect this directory structure (image and mask share the same file 
     └── test/   0001.png ...
 ```
 
-- Colour masks are converted with `data.name`'s palette in `rfenet/data/datasets_info.py`. Override `data.palette` in a YAML config if your colours differ.
+- RGB masks require an explicit `data.palette` list of `{rgb: [R,G,B], id: class_id}` entries; `rfenet/data.py` rejects unknown colors. No implicit dataset palette or luminance conversion is assumed.
 - If masks already contain class indices, set `data.palette: null`.
 - `ignore_index` (default `255`) pixels are excluded from the loss and metrics.
 - Alternatively, `data.list_file` can point to a `.txt` file of image paths relative to `data.root` (one per line); the mask path is derived by replacing the `images` folder with `masks`.
@@ -118,7 +122,7 @@ PatchRFENet/
 ├── configs/                  # UAVid / Semantic Drone / AeroScapes configs
 ├── rfenet/
 │   ├── attacks/              # adversarial patch generation & application
-│   ├── data/                 # dataset, palettes, synchronized transforms
+│   ├── data.py               # explicit mask palettes and synchronized transforms
 │   ├── models/               # LRFM, SSEM, BFPM, GCEM, ASPP, RFENet
 │   └── utils/                # losses, metrics, config/seed helpers
 ├── scripts/
