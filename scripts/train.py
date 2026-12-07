@@ -14,6 +14,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
+from gpu_runtime import Precision, floats, require_device
 import torch.nn as nn
 import torch.utils.data as data
 from tqdm import tqdm
@@ -33,6 +34,7 @@ def parse_args():
     p.add_argument("--num-workers", type=int, default=0)
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--out", default=None, help="Output directory (default: runs/<dataset>)")
+    p.add_argument("--precision", choices=["fp32", "fp16", "bf16"], default="fp32")
     p.add_argument("--resume", default=None, help="Checkpoint to resume from")
     p.add_argument("--pretrained", action="store_true", help="Use ImageNet-pretrained ResNet")
     p.add_argument("--seed", type=int, default=42)
@@ -51,6 +53,8 @@ def validate(model, loader, num_classes, device, ignore_index=255):
 
 def main():
     args = parse_args()
+    args.device = str(require_device(args.device))
+    precision = Precision(args.device, args.precision)
     cfg = load_config(args.config)
     set_seed(args.seed)
 
@@ -69,9 +73,10 @@ def main():
 
     train_set = build_dataset(cfg, "train")
     val_set = build_dataset(cfg, "val")
+    if set(train_set.images) & set(val_set.images):raise ValueError("Train/validation image paths overlap")
     train_loader = data.DataLoader(
         train_set, batch_size=batch_size, shuffle=True,
-        num_workers=args.num_workers, pin_memory=torch.cuda.is_available(), drop_last=True,
+        num_workers=args.num_workers, pin_memory=torch.cuda.is_available(), drop_last=False,
     )
     val_loader = data.DataLoader(
         val_set, batch_size=batch_size, shuffle=False,
@@ -90,12 +95,13 @@ def main():
     )
 
     start_epoch = 1
-    best_mpa = 0.0
+    best_mpa = -float("inf")
     if args.resume:
-        ckpt = torch.load(args.resume, map_location=args.device)
+        ckpt = torch.load(args.resume, map_location="cpu", weights_only=False)
         model.load_state_dict(ckpt["model"])
         if "optimizer" in ckpt:
             optimizer.load_state_dict(ckpt["optimizer"])
+        precision.restore(ckpt)
         start_epoch = ckpt.get("epoch", 0) + 1
         best_mpa = ckpt.get("best_mPA", 0.0)
 
@@ -111,6 +117,7 @@ def main():
         lr = poly_lr(epoch - 1, epochs, base_lr, train_cfg.get("power", 0.9))
         for group in optimizer.param_groups:
             group["lr"] = lr
+        set_seed(args.seed + epoch)
         model.train()
         losses = AverageMeter()
         parts_sum = {"dice": 0.0, "boundary": 0.0}
@@ -119,11 +126,10 @@ def main():
         for images, targets, _ in loop:
             images, targets = images.to(args.device), targets.to(args.device)
             optimizer.zero_grad()
-            logits = model(images)
-            parts = criterion(logits, targets, return_parts=True)
-            parts["total"].backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 5.0)
-            optimizer.step()
+            with precision.autocast():
+                logits = model(images)
+            parts = criterion(logits.float(), targets, return_parts=True)
+            precision.backward_step(parts["total"], optimizer, model.parameters(), 5.0)
             losses.update(parts["total"].item(), images.size(0))
             parts_sum["dice"] += parts["dice"].item()
             parts_sum["boundary"] += parts["boundary"].item()
@@ -146,7 +152,7 @@ def main():
         best_mpa = max(best_mpa, metrics["mPA"])
         state = {
             "epoch": epoch, "model": model.state_dict(), "optimizer": optimizer.state_dict(),
-            "best_mPA": best_mpa, "config": cfg,
+            "best_mPA": best_mpa, "config": cfg, **precision.state(),
         }
         save_checkpoint(state, os.path.join(out_dir, "last.pth"))
         if is_best:
